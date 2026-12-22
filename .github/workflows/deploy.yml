@@ -1,0 +1,40 @@
+name: Deploy family dashboard
+
+on:
+  schedule:
+    # 00:10, 03:10, 06:10, 09:10, 12:10, 15:10, 18:10, 21:10 JST
+    - cron: "10 15,18,21,0,3,6,9,12 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build today's events
+        env:
+          FAMILY_ICS_URL: https://calendar.google.com/calendar/ical/c8c054ee36aeb06aebbaa426b2951ae34b56d53cebcc8bdd6232d3d3c6c9792c%40group.calendar.google.com/public/basic.ics
+        run: |
+          mkdir -p site
+          cp index.html site/
+          python3 scripts/build_events.py site/events.json
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
