@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fireのダッシュボード</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #10151c; color: #f2f5f9; font-family: "Hiragino Sans", "Noto Sans JP", sans-serif;
+         height: 100vh; padding: 2.2vh 2.2vw; display: flex; flex-direction: column; gap: 2vh; overflow: hidden; }
+  .top { display: flex; gap: 2vw; flex: 1.15; min-height: 0; }
+  .bottom { display: flex; gap: 2vw; flex: 1; min-height: 0; }
+  .card { background: #1a2230; border: 1px solid #2c3a4f; border-radius: 18px; padding: 2vh 1.6vw; }
+  .clockbox { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  #date { font-size: 3.4vh; color: #c9d6e8; }
+  #clock { font-size: 15vh; font-weight: 700; line-height: 1.05; letter-spacing: .01em; }
+  #clock .sec { font-size: 5vh; color: #9fb4cf; margin-left: .6vw; }
+  .weather { flex: 1.35; display: flex; flex-direction: column; gap: 1.2vh; }
+  .whead { display: flex; justify-content: space-between; align-items: baseline; }
+  .wtitle { font-size: 3vh; font-weight: 700; color: #ffd166; }
+  #wupdated { font-size: 1.9vh; color: #9fb4cf; }
+  .wmain { display: flex; align-items: center; gap: 1.4vw; }
+  #wicon { font-size: 8vh; }
+  #wtemp { font-size: 9vh; font-weight: 700; }
+  #wcond { font-size: 3.6vh; font-weight: 700; }
+  #wsub { font-size: 2.4vh; color: #c9d6e8; }
+  .hours { display: flex; gap: .8vw; }
+  .hour { flex: 1; background: #232f42; border-radius: 12px; text-align: center; padding: 1vh 0; }
+  .hour .h { font-size: 2.1vh; color: #9fb4cf; }
+  .hour .i { font-size: 3.4vh; }
+  .hour .t { font-size: 2.8vh; font-weight: 700; }
+  .hour .p { font-size: 2vh; color: #6fd3e7; }
+  .days { display: flex; gap: 2vw; font-size: 2.5vh; }
+  .days b { color: #ffd166; }
+  #sun { font-size: 2.2vh; color: #9fb4cf; }
+  .garbage { flex: 1; display: flex; flex-direction: column; gap: 1.4vh; }
+  .events { flex: 1.35; display: flex; flex-direction: column; gap: 1.4vh; }
+  .ctitle { font-size: 3vh; font-weight: 700; color: #ffd166; display: flex; justify-content: space-between; align-items: baseline; }
+  .ctitle .note { font-size: 1.9vh; color: #9fb4cf; font-weight: 400; }
+  .grow { background: #232f42; border-radius: 12px; padding: 1.4vh 1.2vw; }
+  .grow .lab { font-size: 2.1vh; color: #9fb4cf; display: flex; justify-content: space-between; }
+  .grow .val { font-size: 4.2vh; font-weight: 700; }
+  .grow .val.hot { color: #ffd166; }
+  .gnote { font-size: 2vh; color: #9fb4cf; }
+  .ev { background: #232f42; border-radius: 12px; padding: 1.4vh 1.2vw; }
+  .ev .time { display: inline-block; background: #ffd166; color: #1a2230; font-weight: 700;
+              border-radius: 999px; padding: .2vh 1vw; font-size: 2.3vh; margin-bottom: .6vh; }
+  .ev .name { font-size: 4vh; font-weight: 700; }
+  .empty { font-size: 3vh; color: #9fb4cf; padding: 2vh 0; }
+  .foot { font-size: 1.9vh; color: #7e93b0; text-align: right; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="clockbox">
+      <div id="date">--</div>
+      <div id="clock">--:--<span class="sec">--</span></div>
+    </div>
+    <div class="card weather">
+      <div class="whead"><span class="wtitle">天気</span><span id="wupdated">中能登町</span></div>
+      <div class="wmain">
+        <div id="wicon">…</div>
+        <div id="wtemp">--°C</div>
+        <div>
+          <div id="wcond">取得中</div>
+          <div id="wsub"></div>
+        </div>
+      </div>
+      <div class="hours" id="hours"></div>
+      <div class="days" id="days"></div>
+      <div id="sun"></div>
+    </div>
+  </div>
+  <div class="bottom">
+    <div class="card garbage">
+      <div class="ctitle"><span>ごみ収集</span><span class="note">中能登町</span></div>
+      <div class="grow"><div class="lab"><span>今日のごみ</span><span id="g0d"></span></div><div class="val" id="g0">--</div></div>
+      <div class="grow"><div class="lab"><span>明日のごみ</span><span id="g1d"></span></div><div class="val hot" id="g1">--</div></div>
+      <div class="gnote">燃えるごみは月・木。水曜は種類が替わります（2027年3月までのカレンダー）。</div>
+    </div>
+    <div class="card events">
+      <div class="ctitle"><span>今日の予定</span><span class="note" id="eupdated">家族カレンダー</span></div>
+      <div id="evlist"><div class="empty">取得中…</div></div>
+    </div>
+  </div>
+  <div class="foot">天気と予定は、0時10分から3時間ごとに自動で再読み込みして更新します。</div>
+
+<script>
+var WMO = {0:["☀️","快晴"],1:["🌤️","晴れ"],2:["⛅","晴れ時々くもり"],3:["☁️","くもり"],
+ 45:["🌫️","霧"],48:["🌫️","霧"],51:["🌦️","霧雨（弱い）"],53:["🌦️","霧雨"],55:["🌦️","霧雨（強い）"],
+ 56:["🌧️","着氷性の霧雨"],57:["🌧️","着氷性の霧雨"],61:["🌧️","雨（弱い）"],63:["🌧️","雨"],
+ 65:["🌧️","雨（強い）"],66:["🌧️","着氷性の雨"],67:["🌧️","着氷性の雨"],71:["🌨️","雪（弱い）"],
+ 73:["🌨️","雪"],75:["❄️","雪（強い）"],77:["🌨️","雪あられ"],80:["🌦️","にわか雨（弱い）"],
+ 81:["🌦️","にわか雨"],82:["⛈️","にわか雨（激しい）"],85:["🌨️","にわか雪"],86:["🌨️","にわか雪（強い）"],
+ 95:["⛈️","雷雨"],96:["⛈️","雷雨（ひょう）"],99:["⛈️","雷雨（ひょう）"]};
+function wmo(c){ return WMO[c] || ["☁️","--"]; }
+function pad(n){ return (n<10?"0":"")+n; }
+var DOW = ["日","月","火","水","木","金","土"];
+
+function tick(){
+  var now = new Date();
+  document.getElementById("date").textContent =
+    now.getFullYear()+"年"+(now.getMonth()+1)+"月"+now.getDate()+"日（"+DOW[now.getDay()]+"）";
+  document.getElementById("clock").innerHTML =
+    pad(now.getHours())+":"+pad(now.getMinutes())+'<span class="sec">'+pad(now.getSeconds())+"</span>";
+}
+setInterval(tick, 1000); tick();
+
+/* ごみ */
+var WED = {"2026-12-02":"埋立","2026-12-09":"びん類・乾電池","2026-12-16":"小型家電・ストーブ類",
+ "2026-12-23":"古紙等","2027-01-06":"埋立","2027-01-13":"びん類・乾電池","2027-01-20":"金物類・ストーブ類",
+ "2027-01-27":"古紙等","2027-02-03":"埋立","2027-02-10":"びん類・乾電池","2027-02-17":"小型家電",
+ "2027-02-24":"古紙等","2027-03-03":"埋立","2027-03-10":"びん類・乾電池","2027-03-17":"金物類・ストーブ類",
+ "2027-03-24":"古紙等","2027-03-31":"埋立"};
+function garbage(d){
+  var key = d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+  if (d.getDay()===1 || d.getDay()===4) return "燃えるごみ";
+  if (d.getDay()===3) return WED[key] || "収集なし";
+  return "収集なし";
+}
+(function(){
+  var t = new Date(), tm = new Date(Date.now()+86400000);
+  document.getElementById("g0d").textContent = (t.getMonth()+1)+"/"+t.getDate()+"（"+DOW[t.getDay()]+"）";
+  document.getElementById("g1d").textContent = (tm.getMonth()+1)+"/"+tm.getDate()+"（"+DOW[tm.getDay()]+"）";
+  document.getElementById("g0").textContent = "● " + garbage(t);
+  document.getElementById("g1").textContent = "● " + garbage(tm);
+})();
+
+/* 天気（Open-Meteo、失敗したら数分おきに再試行） */
+var retryDelays = [60000, 180000, 300000, 600000], retryIdx = 0;
+function loadWeather(){
+  var url = "https://api.open-meteo.com/v1/forecast?latitude=36.98&longitude=136.90" +
+    "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m" +
+    "&hourly=temperature_2m,precipitation_probability,weather_code" +
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset" +
+    "&timezone=Asia%2FTokyo&forecast_days=3";
+  fetch(url).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+  .then(function(d){
+    retryIdx = 0;
+    var c = d.current, w = wmo(c.weather_code);
+    document.getElementById("wicon").textContent = w[0];
+    document.getElementById("wtemp").textContent = Math.round(c.temperature_2m)+"°C";
+    document.getElementById("wcond").textContent = w[1];
+    document.getElementById("wsub").textContent =
+      "最高 / 最低 " + Math.round(d.daily.temperature_2m_max[0]) + "° / " +
+      Math.round(d.daily.temperature_2m_min[0]) + "°　湿度 " + c.relative_humidity_2m +
+      "%　風 " + Math.round(c.wind_speed_10m) + " km/h　体感 " + Math.round(c.apparent_temperature) + "°C";
+    var now = new Date();
+    document.getElementById("wupdated").textContent =
+      "中能登町　" + (now.getMonth()+1) + "/" + now.getDate() + " " + pad(now.getHours()) + ":" + pad(now.getMinutes()) + "に更新";
+    var startIdx = 0;
+    for (var i=0;i<d.hourly.time.length;i++){
+      if (new Date(d.hourly.time[i]) > now) { startIdx = i; break; }
+    }
+    var html = "";
+    for (var k=0;k<6;k++){
+      var j = startIdx + k*3;
+      if (j >= d.hourly.time.length) break;
+      var t = new Date(d.hourly.time[j]);
+      html += '<div class="hour"><div class="h">' + t.getHours() + ':00</div><div class="i">' +
+        wmo(d.hourly.weather_code[j])[0] + '</div><div class="t">' +
+        Math.round(d.hourly.temperature_2m[j]) + '°</div><div class="p">' +
+        (d.hourly.precipitation_probability[j] ?? 0) + '%</div></div>';
+    }
+    document.getElementById("hours").innerHTML = html;
+    function dayLabel(i){
+      var t = new Date(d.daily.time[i]+"T00:00:00");
+      return i===1 ? "明日" : (t.getMonth()+1)+"/"+t.getDate()+"（"+DOW[t.getDay()]+"）";
+    }
+    var dh = "";
+    for (var m=1;m<=2;m++){
+      dh += "<span><b>" + dayLabel(m) + "</b> " + wmo(d.daily.weather_code[m])[0] + " " +
+        wmo(d.daily.weather_code[m])[1] + "　" + Math.round(d.daily.temperature_2m_max[m]) + "° / " +
+        Math.round(d.daily.temperature_2m_min[m]) + "°　" +
+        (d.daily.precipitation_probability_max[m] ?? 0) + "%</span>";
+    }
+    document.getElementById("days").innerHTML = dh;
+    document.getElementById("sun").textContent =
+      "日の出 " + d.daily.sunrise[0].slice(11,16) + "　日の入り " + d.daily.sunset[0].slice(11,16);
+  })
+  .catch(function(){
+    document.getElementById("wupdated").textContent = "中能登町　取得できませんでした（数分後に再試行します）";
+    var delay = retryDelays[Math.min(retryIdx, retryDelays.length-1)];
+    retryIdx++;
+    setTimeout(loadWeather, delay);
+  });
+}
+loadWeather();
+
+/* 家族予定（GitHub Actionsが生成した events.json） */
+function loadEvents(){
+  fetch("events.json", {cache: "no-store"}).then(function(r){
+    if(!r.ok) throw new Error(r.status); return r.json();
+  }).then(function(d){
+    var now = new Date();
+    var today = now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate());
+    var upd = new Date(d.updated_at);
+    document.getElementById("eupdated").textContent =
+      "家族カレンダー・" + (upd.getMonth()+1) + "/" + upd.getDate() + " " +
+      pad(upd.getHours()) + ":" + pad(upd.getMinutes()) + "に更新";
+    var list = document.getElementById("evlist");
+    if (d.date !== today) {
+      list.innerHTML = '<div class="empty">予定データが古いため、更新を待っています。</div>';
+      return;
+    }
+    if (!d.events.length) {
+      list.innerHTML = '<div class="empty">今日の予定はありません。</div>';
+      return;
+    }
+    list.innerHTML = d.events.map(function(e){
+      var s = new Date(e.start), en = new Date(e.end);
+      var label = e.all_day ? "終日" :
+        pad(s.getHours())+":"+pad(s.getMinutes())+"〜"+pad(en.getHours())+":"+pad(en.getMinutes());
+      var name = e.title.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+      return '<div class="ev"><span class="time">'+label+'</span><div class="name">'+name+"</div></div>";
+    }).join("");
+  }).catch(function(){
+    document.getElementById("eupdated").textContent = "家族カレンダー・取得できませんでした";
+    document.getElementById("evlist").innerHTML =
+      '<div class="empty">予定を取得できませんでした。数分後に再試行します。</div>';
+    setTimeout(loadEvents, 180000);
+  });
+}
+loadEvents();
+
+/* 0:10から3時間ごとにページ全体を再読み込み */
+(function scheduleReload(){
+  var now = new Date();
+  var next = new Date(now); next.setMinutes(10, 0, 0);
+  while (next <= now || next.getHours() % 3 !== 0) next.setHours(next.getHours()+1);
+  setTimeout(function(){ location.reload(); }, next - now);
+})();
+</script>
+</body>
+</html>
