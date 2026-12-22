@@ -18,13 +18,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build today's events
         env:
           FAMILY_ICS_URL: https://calendar.google.com/calendar/ical/c8c054ee36aeb06aebbaa426b2951ae34b56d53cebcc8bdd6232d3d3c6c9792c%40group.calendar.google.com/public/basic.ics
@@ -32,9 +29,19 @@ jobs:
           mkdir -p site
           cp index.html site/
           python3 scripts/build_events.py site/events.json
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # GitHub's artifact listing can lag right after upload
+      # (actions/deploy-pages#451); wait before deploying.
+      - run: sleep 60
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
